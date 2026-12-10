@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Case n°11 • Le Grand Palace & Photomaton 📸</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --gold: #e6ba53;
+            --gold-bright: #ffe699;
+            --neon-pink: #ff4f8b;
+            --bordeaux: #7a1431;
+            --bordeaux-deep: #2c0712;
+            --cream: #fcf8f2;
+            --ink: #221714;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #08040c;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--cream);
+        }
+
+        #webgl-stage {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            touch-action: none;
+        }
+
+        .cinema-vignette {
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(circle at center, transparent 58%, rgba(5, 2, 10, 0.52) 100%);
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* =========================================================
+           FLASH DE L'APPAREIL PHOTO
+           ========================================================= */
+        .camera-flash {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background: #ffffff;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.14s ease-out;
+        }
+
+        .camera-flash.blast {
+            opacity: 1;
+            transition: none;
+        }
+
+        /* =========================================================
+           HUD SUPÉRIEUR & COMPTE À REBOURS / BLAGUE DU PHOTOMATON
+           ========================================================= */
+        .hud-top {
+            position: fixed;
+            top: 16px;
+            left: 0;
+            right: 0;
+            z-index: 15;
+            text-align: center;
+            padding: 0 18px;
+            pointer-events: none;
+        }
+
+        .hud-pill {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: rgba(16, 8, 18, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(230, 186, 83, 0.55);
+            font-size: 0.68rem;
+            font-weight: 700;
+            letter-spacing: 2.3px;
+            text-transform: uppercase;
+            color: var(--gold-bright);
+            margin-bottom: 6px;
+            box-shadow: 0 4px 18px rgba(255, 79, 139, 0.2);
+        }
+
+        .hud-subtitle {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.56rem;
+            font-style: italic;
+            color: #fffaf2;
+            text-shadow: 0 3px 16px rgba(0, 0, 0, 0.95);
+            transition: opacity 0.35s ease;
+        }
+
+        /* Bulle de blague du Photomaton & Compte à rebours */
+        .booth-speech-box {
+            position: fixed;
+            top: 46%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 25;
+            max-width: 330px;
+            width: 86%;
+            background: rgba(18, 8, 20, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 2px solid var(--gold-bright);
+            box-shadow: 0 16px 45px rgba(0, 0, 0, 0.85), 0 0 30px rgba(255, 79, 139, 0.35);
+            border-radius: 22px;
+            padding: 20px 22px;
+            text-align: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .booth-speech-box.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .speech-big {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 3.6rem;
+            font-weight: 700;
+            color: var(--gold-bright);
+            line-height: 1;
+        }
+
+        .speech-joke {
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 1.55rem;
+            font-weight: 700;
+            color: #fff6e5;
+            line-height: 1.25;
+        }
+
+        .speech-tag {
+            font-size: 0.66rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #ff7aa8;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .interaction-toast {
+            position: fixed;
+            top: 98px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-8px);
+            z-index: 18;
+            background: rgba(24, 10, 22, 0.92);
+            border: 1px solid rgba(230, 186, 83, 0.65);
+            color: var(--gold-bright);
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+            white-space: nowrap;
+        }
+
+        .interaction-toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* =========================================================
+           HUD INFÉRIEUR
+           ========================================================= */
+        .hud-bottom {
+            position: fixed;
+            bottom: 24px;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            padding: 0 18px;
+            transition: opacity 0.45s ease, transform 0.45s ease;
+        }
+
+        .hud-bottom.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(16px);
+        }
+
+        .prompt-box {
+            max-width: 395px;
+            background: rgba(16, 8, 18, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(230, 186, 83, 0.5);
+            padding: 10px 18px;
+            border-radius: 999px;
+            font-size: 0.83rem;
+            color: #fff4e8;
+            text-align: center;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+        }
+
+        .gold-btn {
+            background: linear-gradient(135deg, #e6ba53 0%, #ffe89e 50%, #c49227 100%);
+            color: #211205;
+            border: none;
+            border-radius: 999px;
+            padding: 15px 32px;
+            font-size: 0.96rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 12px 32px rgba(230, 186, 83, 0.5), 0 0 22px rgba(255, 79, 139, 0.25);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s;
+            letter-spacing: 0.3px;
+        }
+
+        .gold-btn:hover { transform: scale(1.03); }
+        .gold-btn:active { transform: scale(0.97); }
+
+        /* =========================================================
+           OVERLAY FINAL : BANDE PHOTOMATON + TICKET D'OR DÉTACHABLE
+           ========================================================= */
+        .strip-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 35;
+            background: rgba(8, 4, 12, 0.74);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.9s ease;
+        }
+
+        .strip-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .strip-modal {
+            width: 100%;
+            max-width: 385px;
+            max-height: 94vh;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 4px 12px;
+        }
+
+        .photobooth-strip {
+            width: 100%;
+            max-width: 340px;
+            background: #fcfaf5;
+            border-radius: 14px;
+            box-shadow: 0 28px 65px rgba(0, 0, 0, 0.85), 0 0 40px rgba(230, 186, 83, 0.32);
+            color: var(--ink);
+            overflow: hidden;
+            transform: translateY(-75px) scale(0.94);
+            opacity: 0;
+            transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease;
+        }
+
+        .strip-overlay.visible .photobooth-strip {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+
+        .strip-top-section {
+            padding: 14px 14px 12px;
+            background: linear-gradient(180deg, #ffffff 0%, #f8f2e7 100%);
+            text-align: center;
+        }
+
+        .strip-brand {
+            font-size: 0.62rem;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: var(--bordeaux);
+            margin-bottom: 8px;
+        }
+
+        .polaroid-window {
+            position: relative;
+            width: 100%;
+            height: 225px;
+            background: #1a0f12;
+            border: 1.5px solid #e2d5be;
+            overflow: hidden;
+        }
+
+        .polaroid-window img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            filter: contrast(1.06) saturate(1.08) sepia(0.10);
+        }
+
+        .film-grain-overlay {
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(rgba(255, 240, 210, 0.08) 1px, transparent 0);
+            background-size: 4px 4px;
+            pointer-events: none;
+        }
+
+        .photo-upload-pill {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(16, 10, 12, 0.74);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(230, 186, 83, 0.75);
+            color: var(--gold-bright);
+            font-size: 0.64rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            z-index: 3;
+        }
+
+        .polaroid-handwriting {
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 1.28rem;
+            color: var(--bordeaux-deep);
+            margin-top: 9px;
+        }
+
+        .polaroid-date {
+            font-size: 0.68rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: #7d685c;
+            margin-top: 2px;
+        }
+
+        .perforation-divider {
+            position: relative;
+            height: 18px;
+            background: #f8f2e7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .perforation-divider::before,
+        .perforation-divider::after {
+            content: "";
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #140c0f;
+            top: -1px;
+        }
+
+        .perforation-divider::before { left: -10px; }
+        .perforation-divider::after { right: -10px; }
+
+        .perforation-line {
+            width: 84%;
+            border-top: 2px dashed #c8a86b;
+        }
+
+        .golden-stub {
+            background: radial-gradient(circle at top, #fff6db 0%, #edd191 100%);
+            padding: 13px 16px 15px;
+            text-align: center;
+            border-top: 1px solid rgba(230, 186, 83, 0.5);
+            position: relative;
+        }
+
+        .golden-stub-tag {
+            display: inline-block;
+            background: var(--bordeaux);
+            color: var(--gold-bright);
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .golden-stub-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--bordeaux-deep);
+            line-height: 1.1;
+            margin-bottom: 4px;
+        }
+
+        .golden-stub-desc {
+            font-size: 0.77rem;
+            line-height: 1.38;
+            color: #36241b;
+            margin-bottom: 8px;
+        }
+
+        .barcode-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            opacity: 0.85;
+        }
+
+        .barcode-bars {
+            height: 18px;
+            width: 170px;
+            background: repeating-linear-gradient(
+                to right,
+                #221714 0px, #221714 2px,
+                transparent 2px, transparent 5px,
+                #221714 5px, #221714 9px,
+                transparent 9px, transparent 11px,
+                #221714 11px, #221714 12px,
+                transparent 12px, transparent 16px
+            );
+        }
+
+        .barcode-code {
+            font-size: 0.6rem;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            color: #36241b;
+        }
+
+        .strip-actions {
+            width: 100%;
+            max-width: 340px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-download-strip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: linear-gradient(135deg, #e6ba53 0%, #ffe89e 50%, #c49227 100%);
+            color: #211407;
+            border: none;
+            border-radius: 999px;
+            padding: 13px 18px;
+            font-size: 0.87rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(230, 186, 83, 0.38);
+        }
+
+        .btn-cal {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            background: var(--bordeaux);
+            color: #fffdf9;
+            border-radius: 999px;
+            padding: 12px 18px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            box-shadow: 0 8px 20px rgba(122, 28, 52, 0.32);
+        }
+
+        .btn-replay {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(230, 186, 83, 0.45);
+            color: var(--gold-bright);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="webgl-stage"></div>
+    <div class="cinema-vignette"></div>
+    <div class="camera-flash" id="cameraFlash"></div>
+
+    <header class="hud-top">
+        <div class="hud-pill">Calendrier • Case n°11</div>
+        <div class="hud-subtitle" id="hudSubtitle">Bienvenue devant le Grand Palace illuminé ✨</div>
+    </header>
+
+    <!-- Bulle centrale pour le compte à rebours ET les petites blagues du photomaton -->
+    <div class="booth-speech-box" id="boothSpeechBox">
+        <span class="speech-tag" id="speechTag">PHOTOMATON VIP</span>
+        <div class="speech-big" id="speechContent">3</div>
+    </div>
+
+    <div class="interaction-toast" id="interactionToast"></div>
+
+    <div class="hud-bottom" id="hudBottom">
+        <div class="prompt-box" id="promptText">Un photomaton vintage brille sous les guirlandes du cinéma ✨</div>
+        <button class="gold-btn" id="actionBtn" type="button">S'approcher du photomaton 📸</button>
+    </div>
+
+    <!-- Overlay Final : Bande de Photomaton Polaroid + Ticket d'Or détachable -->
+    <div class="strip-overlay" id="stripOverlay">
+        <div class="strip-modal">
+            <div class="photobooth-strip">
+                <div class="strip-top-section">
+                    <div class="strip-brand">Photomaton Studio • Le Grand Palace M + T</div>
+                    <div class="polaroid-window">
+                        <img id="couplePhotoImg" alt="Notre photo souvenir">
+                        <div class="film-grain-overlay"></div>
+                        <label class="photo-upload-pill" for="photoFileInput" title="Changer la photo">📷 Changer la photo</label>
+                        <input type="file" id="photoFileInput" accept="image/*" style="display:none;">
+                    </div>
+                    <div class="polaroid-handwriting">Notre soirée cinéma ❤️</div>
+                    <div class="polaroid-date">Case n°11 • Avant-Première Privée</div>
+                </div>
+
+                <div class="perforation-divider">
+                    <div class="perforation-line"></div>
+                </div>
+
+                <div class="golden-stub">
+                    <span class="golden-stub-tag">🎟️ Ticket d'Or Détachable</span>
+                    <div class="golden-stub-title">Bon pour le film de ton choix</div>
+                    <div class="golden-stub-desc">
+                        Valable pour <strong>2 places au cinéma</strong> + pop-corn & gourmandises offerts (même pour une comédie romantique de 2h30 😉)
+                    </div>
+                    <div class="barcode-row">
+                        <div class="barcode-bars"></div>
+                        <div class="barcode-code">M+T-CASE11-VIP-2026</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="strip-actions">
+                <button class="btn-download-strip" id="downloadStripBtn" type="button">
+                    📸 Télécharger la bande souvenir + Ticket d'Or
+                </button>
+                <a class="btn-cal" id="appleCalBtn" href="#" download="cinema-case-11.ics">
+                    📅 Ajouter la séance au Calendrier Apple
+                </a>
+                <button class="btn-replay" id="replayBtn" type="button">Reprendre une photo 📸</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. CONFIGURATION GITHUB & PERSONNALISATION
+           ========================================================= */
+        const CONFIG = {
+            // Il suffit de placer votre photo nommée "notre-photo.jpg" dans le même dossier
+            // sur ton dépôt GitHub (à côté de ce fichier HTML).
+            photoUrl: "notre-photo.jpg",
+            legendePhoto: "Notre soirée cinéma ❤️",
+            titreCalendrier: "Séance Cinéma VIP en amoureux 🎬🍿",
+            detailsCalendrier: "Ticket d'Or valable pour aller voir le film de ton choix au cinéma avec pop-corn offerts !"
+        };
+
+        /* =========================================================
+           2. SON D'OBTURATEUR & CHARGEMENT DE VOTRE PHOTO
+           ========================================================= */
+        function playCameraShutterSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+
+                const bufferSize = ctx.sampleRate * 0.16;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    const env = (i < bufferSize * 0.35)
+                        ? Math.exp(-i / (ctx.sampleRate * 0.012))
+                        : Math.exp(-(i - bufferSize * 0.35) / (ctx.sampleRate * 0.02)) * 0.85;
+                    data[i] = (Math.random() * 2 - 1) * env;
+                }
+
+                const noise = ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(1850, now);
+                filter.Q.setValueAtTime(1.4, now);
+
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.85, now);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(ctx.destination);
+                noise.start(now);
+            } catch (e) {}
+        }
+
+        function createDefaultCoupleArtDataURL() {
+            const c = document.createElement('canvas');
+            c.width = 720; c.height = 540;
+            const ctx = c.getContext('2d');
+
+            const grad = ctx.createRadialGradient(360, 230, 30, 360, 270, 420);
+            grad.addColorStop(0, '#961e3e');
+            grad.addColorStop(0.6, '#420d1c');
+            grad.addColorStop(1, '#19060c');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 720, 540);
+
+            ctx.strokeStyle = '#f2cf78';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(24, 24, 672, 492);
+
+            ctx.beginPath();
+            ctx.arc(360, 230, 96, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(247, 225, 156, 0.85)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.fillStyle = '#fff5d8';
+            ctx.font = 'italic bold 66px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('M + T', 360, 228);
+
+            ctx.font = '600 18px sans-serif';
+            ctx.fillStyle = '#f7e19c';
+            ctx.fillText('SOUVENIR PHOTOMATON • CASE N°11', 360, 375);
+
+            return c.toDataURL('image/png');
+        }
+
+        let currentPhotoDataUrl = createDefaultCoupleArtDataURL();
+        let photoStripTexture = null;
+        const couplePhotoImg = document.getElementById('couplePhotoImg');
+
+        function applyPhotoSource(src) {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => {
+                currentPhotoDataUrl = src;
+                couplePhotoImg.src = src;
+                update3DPhotoStripCanvas(img);
+            };
+            img.onerror = () => {
+                couplePhotoImg.src = currentPhotoDataUrl;
+            };
+            img.src = src;
+        }
+
+        document.getElementById('photoFileInput').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                applyPhotoSource(ev.target.result);
+                showToast("Votre photo est prête sur la bande souvenir ! 📸");
+            };
+            reader.readAsDataURL(file);
+        });
+
+        /* =========================================================
+           3. SCÈNE 3D : PARVIS ÉTOILÉ DU GRAND PALACE & PHOTOMATON LUMINEUX
+           ========================================================= */
+        const container = document.getElementById('webgl-stage');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090514);
+        scene.fog = new THREE.FogExp2(0x0b0618, 0.017);
+
+        const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+        camera.position.set(0, 1.72, 7.6);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.physicallyCorrectLights = true;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.48;
+        container.appendChild(renderer.domElement);
+
+        // Textures riches & colorées (Tapis rouge royal, Marquise néon & dorée, Enseigne Photomaton, Affiches)
+        function createRoyalCarpetTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#8f1332'; ctx.fillRect(0, 0, 512, 512);
+            // Bordures dorées du tapis rouge
+            ctx.fillStyle = '#f0c45a';
+            ctx.fillRect(14, 0, 16, 512);
+            ctx.fillRect(482, 0, 16, 512);
+            // Motifs étoiles dorées subtiles
+            ctx.fillStyle = 'rgba(255, 225, 130, 0.25)';
+            for (let y = 32; y < 512; y += 64) {
+                for (let x = 64; x < 460; x += 64) {
+                    ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 5);
+            return tex;
+        }
+
+        function createPavementTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1d162b'; ctx.fillRect(0, 0, 512, 512);
+            ctx.strokeStyle = 'rgba(230, 186, 83, 0.14)'; ctx.lineWidth = 2;
+            for (let i = 0; i <= 512; i += 64) {
+                ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(8, 8);
+            return tex;
+        }
+
+        function createMarqueeSignTexture() {
+            const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 1024, 256);
+            g.addColorStop(0, '#36091c'); g.addColorStop(0.5, '#7c1438'); g.addColorStop(1, '#36091c');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 1024, 256);
+            ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 10; ctx.strokeRect(14, 14, 996, 228);
+
+            ctx.fillStyle = '#fff5cc';
+            ctx.font = 'bold 74px Georgia, serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = '#ff5c93'; ctx.shadowBlur = 22;
+            ctx.fillText('LE GRAND PALACE', 512, 102);
+
+            ctx.font = '700 26px sans-serif';
+            ctx.fillStyle = '#ffe48f'; ctx.shadowColor = '#ffb700'; ctx.shadowBlur = 12;
+            ctx.fillText('★  AVANT-PREMIÈRE PRIVÉE M + T  ★', 512, 182);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createBoothSignTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+            const ctx = c.getContext('2d');
+            const g = ctx.createLinearGradient(0, 0, 512, 160);
+            g.addColorStop(0, '#420b22'); g.addColorStop(0.5, '#991843'); g.addColorStop(1, '#420b22');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 160);
+            ctx.strokeStyle = '#ffe38a'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, 492, 140);
+
+            ctx.fillStyle = '#fff9db';
+            ctx.font = 'bold 46px Georgia, serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.shadowColor = '#ff6ea1'; ctx.shadowBlur = 16;
+            ctx.fillText('PHOTOMATON', 256, 68);
+
+            ctx.font = '700 17px sans-serif'; ctx.fillStyle = '#ffe694'; ctx.shadowBlur = 0;
+            ctx.fillText('SOUVENIR VIP • TICKET D’OR', 256, 115);
+            return new THREE.CanvasTexture(c);
+        }
+
+        function createMoviePosterTexture(idx) {
+            const c = document.createElement('canvas'); c.width = 256; c.height = 384;
+            const ctx = c.getContext('2d');
+            const themes = [
+                ['#1c3263', '#ff6e96', 'NUIT SOUS LES ÉTOILES', 'CASE N°11'],
+                ['#591233', '#f5b841', 'AVANT-PREMIÈRE', 'M + T'],
+                ['#12453e', '#f2b749', 'SÉANCE PRIVÉE', 'TICKET D’OR']
+            ];
+            const t = themes[idx % themes.length];
+            const g = ctx.createLinearGradient(0, 0, 256, 384);
+            g.addColorStop(0, t[0]); g.addColorStop(1, t[1]);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 384);
+            ctx.strokeStyle = '#ffe596'; ctx.lineWidth = 7; ctx.strokeRect(12, 12, 232, 360);
+            ctx.fillStyle = 'rgba(255, 248, 220, 0.92)';
+            ctx.beginPath(); ctx.arc(128, 165, 48, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#240814'; ctx.font = 'bold 18px Georgia, serif'; ctx.textAlign = 'center';
+            ctx.fillText(t[2], 128, 285);
+            ctx.fillStyle = '#fff9e6'; ctx.font = 'bold 14px sans-serif';
+            ctx.fillText(t[3], 128, 318);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // Matériaux vibrants & chaleureux
+        const pavementMat = new THREE.MeshStandardMaterial({ map: createPavementTexture(), roughness: 0.42, metalness: 0.15 });
+        const royalCarpetMat = new THREE.MeshStandardMaterial({ map: createRoyalCarpetTexture(), roughness: 0.72 });
+        const facadeStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b1c36, roughness: 0.48 });
+        const boothCabinetMat = new THREE.MeshStandardMaterial({ color: 0x5c112b, roughness: 0.25, metalness: 0.15 });
+        const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x290c18, roughness: 0.32 });
+        const redVelvetMat = new THREE.MeshStandardMaterial({ color: 0xa6173b, roughness: 0.65 });
+        const brassMat = new THREE.MeshStandardMaterial({ color: 0xf2c85b, roughness: 0.18, metalness: 0.88 });
+        const neonPinkMat = new THREE.MeshStandardMaterial({ color: 0xff80b0, emissive: 0xff3b82, emissiveIntensity: 2.2 });
+        const warmBulbMat = new THREE.MeshStandardMaterial({ color: 0xfff8dc, emissive: 0xffcf5c, emissiveIntensity: 2.5 });
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1a1a24, roughness: 0.35, metalness: 0.8 });
+        const mirrorGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0xe6f2ff, roughness: 0.04, metalness: 0.15, reflectivity: 0.95, clearcoat: 1.0
+        });
+
+        // Éclairage riche : Ambiance féerique dorée + reflets rose néon + ciel étoilé
+        scene.add(new THREE.HemisphereLight(0xffe6c2, 0x451538, 1.65));
+
+        const marqueeSpot = new THREE.PointLight(0xffcf70, 13.5, 24, 1.3);
+        marqueeSpot.position.set(0, 4.9, 3.6);
+        scene.add(marqueeSpot);
+
+        const pinkAccentLight = new THREE.PointLight(0xff4f8b, 7.5, 16, 1.4);
+        pinkAccentLight.position.set(-3.2, 2.8, 2.6);
+        scene.add(pinkAccentLight);
+
+        const goldAccentLight = new THREE.PointLight(0xffc95c, 7.5, 16, 1.4);
+        goldAccentLight.position.set(3.2, 2.8, 2.6);
+        scene.add(goldAccentLight);
+
+        const boothInsideLight = new THREE.PointLight(0xffe8bd, 5.2, 6, 1.4);
+        boothInsideLight.position.set(-0.2, 2.15, 0.2);
+        scene.add(boothInsideLight);
+
+        // Ciel étoilé féerique en arrière-plan
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = [];
+        for (let i = 0; i < 420; i++) {
+            starPositions.push(
+                (Math.random() - 0.5) * 65,
+                4.5 + Math.random() * 26,
+                -18 - Math.random() * 28
+            );
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        const stars = new THREE.Points(
+            starGeo,
+            new THREE.PointsMaterial({ color: 0xfff1c7, size: 0.18, transparent: true, opacity: 0.9 })
+        );
+        scene.add(stars);
+
+        // Parvis pavé & Tapis Rouge Royal
+        const plazaFloor = new THREE.Mesh(new THREE.PlaneGeometry(36, 26), pavementMat);
+        plazaFloor.rotation.x = -Math.PI / 2;
+        plazaFloor.position.set(0, 0, 2);
+        scene.add(plazaFloor);
+
+        const redCarpet = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.03, 11.5), royalCarpetMat);
+        redCarpet.position.set(0, 0.015, 3.6);
+        scene.add(redCarpet);
+
+        // Potelets en laiton & cordons de velours rouge bordant le tapis
+        [-1.72, 1.72].forEach(sx => {
+            [1.6, 3.6, 5.6].forEach(sz => {
+                const postBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.05, 16), brassMat);
+                postBase.position.set(sx, 0.025, sz);
+                const postPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 12), brassMat);
+                postPole.position.set(sx, 0.5, sz);
+                const postBall = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), brassMat);
+                postBall.position.set(sx, 0.98, sz);
+                scene.add(postBase, postPole, postBall);
+            });
+            const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 4.0, 12), redVelvetMat);
+            rope.rotation.x = Math.PI / 2;
+            rope.position.set(sx, 0.85, 3.6);
+            scene.add(rope);
+        });
+
+        // Façade majestueuse du Grand Palace en arrière-plan (Z = -2.4)
+        const palaceFacade = new THREE.Mesh(new THREE.BoxGeometry(16, 7.2, 1.2), facadeStoneMat);
+        palaceFacade.position.set(0, 3.6, -2.8);
+        scene.add(palaceFacade);
+
+        // Colonnes dorées + tubes néon rose sur la façade
+        [-5.4, -2.6, 2.6, 5.4].forEach(cx => {
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 6.2, 18), brassMat);
+            col.position.set(cx, 3.1, -2.12);
+            const neonStrip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.6, 10), neonPinkMat);
+            neonStrip.position.set(cx, 3.1, -1.85);
+            scene.add(col, neonStrip);
+        });
+
+        // Grande Marquise lumineuse "LE GRAND PALACE"
+        const marqueeBox = new THREE.Mesh(
+            new THREE.BoxGeometry(8.4, 1.65, 0.55),
+            new THREE.MeshStandardMaterial({ map: createMarqueeSignTexture(), emissive: 0x3b1024, roughness: 0.2 })
+        );
+        marqueeBox.position.set(0, 5.15, -1.85);
+        scene.add(marqueeBox);
+
+        // Guirlande d'ampoules scintillantes autour de la marquise
+        const marqueeBulbs = [];
+        for (let bx = -4.0; bx <= 4.0; bx += 0.4) {
+            [4.35, 5.95].forEach(by => {
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), warmBulbMat);
+                bulb.position.set(bx, by, -1.55);
+                scene.add(bulb);
+                marqueeBulbs.push(bulb);
+            });
+        }
+
+        // Affiches lumineuses encadrées de part et d'autre
+        [-4.0, 4.0].forEach((px, idx) => {
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.15, 0.14), brassMat);
+            frame.position.set(px, 2.25, -2.15);
+            const art = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.28, 1.98),
+                new THREE.MeshStandardMaterial({ map: createMoviePosterTexture(idx), emissive: 0x29121a })
+            );
+            art.position.set(px, 2.25, -2.07);
+            scene.add(frame, art);
+        });
+
+        // =========================================================
+        // LA CABINE PHOTOMATON VINTAGE ILLUMINÉE (CENTRE : Z = 0)
+        // =========================================================
+        const boothGroup = new THREE.Group();
+        boothGroup.position.set(0, 0, 0);
+        scene.add(boothGroup);
+
+        const boothBase = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.14, 1.75), brassMat);
+        boothBase.position.set(0, 0.07, 0);
+
+        const boothBack = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.65, 0.14), boothCabinetMat);
+        boothBack.position.set(0, 1.42, -0.78);
+
+        const boothLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.65, 1.65), boothCabinetMat);
+        boothLeftWall.position.set(-1.22, 1.42, 0);
+
+        const boothRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.65, 1.65), boothCabinetMat);
+        boothRightWall.position.set(1.26, 1.42, 0);
+
+        const boothRoof = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.22, 1.78), darkWoodMat);
+        boothRoof.position.set(0, 2.82, 0);
+
+        // Tubes néon dorés/roses sur les montants extérieurs de la cabine
+        const boothNeonL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.55, 10), neonPinkMat);
+        boothNeonL.position.set(-1.35, 1.42, 0.82);
+        const boothNeonR = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.55, 10), neonPinkMat);
+        boothNeonR.position.set(1.33, 1.42, 0.82);
+
+        boothGroup.add(boothBase, boothBack, boothLeftWall, boothRightWall, boothRoof, boothNeonL, boothNeonR);
+
+        // Enseigne lumineuse "PHOTOMATON" au-dessus de la cabine
+        const boothSign = new THREE.Mesh(
+            new THREE.BoxGeometry(2.35, 0.62, 0.18),
+            new THREE.MeshStandardMaterial({ map: createBoothSignTexture(), emissive: 0x3b1222, roughness: 0.2 })
+        );
+        boothSign.position.set(0, 3.24, 0.72);
+        boothGroup.add(boothSign);
+
+        // Tringle en laiton + rideau de velours rouge
+        const curtainRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.55, 14), brassMat);
+        curtainRod.rotation.z = Math.PI / 2;
+        curtainRod.position.set(0, 2.62, 0.78);
+        boothGroup.add(curtainRod);
+
+        const curtainGroup = new THREE.Group();
+        curtainGroup.position.set(0.95, 0, 0.78);
+        boothGroup.add(curtainGroup);
+
+        for (let i = 0; i < 7; i++) {
+            const pleat = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.46, 12), redVelvetMat);
+            pleat.position.set(-i * 0.08, 1.35, 0);
+            curtainGroup.add(pleat);
+        }
+
+        // Tabouret rond en velours rouge & laiton
+        const stoolGroup = new THREE.Group();
+        stoolGroup.position.set(0.68, 0, -0.05);
+        const stoolBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 20), brassMat);
+        stoolBase.position.y = 0.03;
+        const stoolStem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.54, 16), brassMat);
+        stoolStem.position.y = 0.30;
+        const stoolCushion = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 24), redVelvetMat);
+        stoolCushion.position.y = 0.62;
+        const stoolRing = new THREE.Mesh(new THREE.TorusGeometry(0.265, 0.018, 10, 24), brassMat);
+        stoolRing.rotation.x = Math.PI / 2; stoolRing.position.y = 0.56;
+        stoolGroup.add(stoolBase, stoolStem, stoolCushion, stoolRing);
+        boothGroup.add(stoolGroup);
+
+        // --- CONSOLE INTÉRIEURE DU PHOTOMATON (X = -1.07) ---
+        const consoleGroup = new THREE.Group();
+        consoleGroup.position.set(-1.07, 0, 0);
+        consoleGroup.rotation.y = Math.PI / 2;
+        boothGroup.add(consoleGroup);
+
+        const mirrorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.68, 0.05), brassMat);
+        mirrorFrame.position.set(0, 1.56, 0);
+        const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.58), mirrorGlassMat);
+        mirrorGlass.position.set(0, 1.56, 0.03);
+        consoleGroup.add(mirrorFrame, mirrorGlass);
+
+        const lensBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.12, 24), darkMetalMat);
+        lensBarrel.rotation.x = Math.PI / 2;
+        lensBarrel.position.set(0, 2.08, 0.05);
+        const lensGlass = new THREE.Mesh(
+            new THREE.CircleGeometry(0.085, 24),
+            new THREE.MeshStandardMaterial({ color: 0x162436, roughness: 0.05, metalness: 0.9 })
+        );
+        lensGlass.position.set(0, 2.08, 0.112);
+
+        const flashRingMat = new THREE.MeshStandardMaterial({
+            color: 0xfff5d6, emissive: 0xffd573, emissiveIntensity: 0.9
+        });
+        const flashRing = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 12, 28), flashRingMat);
+        flashRing.position.set(0, 2.08, 0.06);
+        consoleGroup.add(lensBarrel, lensGlass, flashRing);
+
+        const buttonPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 20), brassMat);
+        buttonPedestal.rotation.x = Math.PI / 2;
+        buttonPedestal.position.set(0, 1.05, 0.03);
+
+        const smileButtonMat = new THREE.MeshStandardMaterial({
+            color: 0xff2a55, emissive: 0xb01032, emissiveIntensity: 0.85, roughness: 0.22
+        });
+        const smileButton3D = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.055, 24), smileButtonMat);
+        smileButton3D.rotation.x = Math.PI / 2;
+        smileButton3D.position.set(0, 1.05, 0.06);
+        consoleGroup.add(buttonPedestal, smileButton3D);
+
+        // --- FENTE EXTÉRIEURE DE DISTRIBUTION DE LA BANDE POLAROID ---
+        const dispenserGroup = new THREE.Group();
+        dispenserGroup.position.set(-1.22, 1.15, 0.83);
+        boothGroup.add(dispenserGroup);
+
+        const slotFrame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.06), brassMat);
+        const slotHole = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.035, 0.07), darkMetalMat);
+        dispenserGroup.add(slotFrame, slotHole);
+
+        const stripCanvas3D = document.createElement('canvas');
+        stripCanvas3D.width = 256; stripCanvas3D.height = 512;
+        const sCtx = stripCanvas3D.getContext('2d');
+
+        function update3DPhotoStripCanvas(photoImg) {
+            sCtx.fillStyle = '#fcfaf5';
+            sCtx.fillRect(0, 0, 256, 512);
+
+            if (photoImg) {
+                const ratio = Math.max(216 / photoImg.width, 210 / photoImg.height);
+                const nw = photoImg.width * ratio, nh = photoImg.height * ratio;
+                sCtx.save();
+                sCtx.beginPath(); sCtx.rect(20, 24, 216, 210); sCtx.clip();
+                sCtx.drawImage(photoImg, 20 + (216 - nw) / 2, 24 + (210 - nh) / 2, nw, nh);
+                sCtx.restore();
+            }
+
+            sCtx.fillStyle = '#360b16';
+            sCtx.font = 'italic bold 20px Georgia, serif';
+            sCtx.textAlign = 'center';
+            sCtx.fillText('M + T • Cinéma', 128, 266);
+
+            sCtx.setLineDash([8, 6]);
+            sCtx.strokeStyle = '#c9a35b';
+            sCtx.lineWidth = 3;
+            sCtx.beginPath(); sCtx.moveTo(14, 305); sCtx.lineTo(242, 305); sCtx.stroke();
+            sCtx.setLineDash([]);
+
+            sCtx.fillStyle = '#f2d48d';
+            sCtx.fillRect(14, 316, 228, 180);
+            sCtx.fillStyle = '#7a1c34';
+            sCtx.font = 'bold 17px sans-serif';
+            sCtx.fillText('TICKET D’OR VIP', 128, 362);
+            sCtx.fillStyle = '#221714';
+            sCtx.font = 'bold 15px Georgia, serif';
+            sCtx.fillText('Film de ton choix 🎬', 128, 398);
+            sCtx.fillText('2 Places + Pop-corn', 128, 430);
+
+            if (photoStripTexture) photoStripTexture.needsUpdate = true;
+        }
+
+        photoStripTexture = new THREE.CanvasTexture(stripCanvas3D);
+        const initPhotoImg = new Image();
+        initPhotoImg.src = currentPhotoDataUrl;
+        initPhotoImg.onload = () => update3DPhotoStripCanvas(initPhotoImg);
+
+        if (CONFIG.photoUrl) {
+            applyPhotoSource(CONFIG.photoUrl);
+        } else {
+            couplePhotoImg.src = currentPhotoDataUrl;
+        }
+
+        const photoStripMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.24, 0.48),
+            new THREE.MeshStandardMaterial({ map: photoStripTexture, side: THREE.DoubleSide, roughness: 0.4 })
+        );
+        photoStripMesh.position.set(0, 0.22, 0.045);
+        photoStripMesh.visible = false;
+        dispenserGroup.add(photoStripMesh);
+
+        // Figurants élégants sur le parvis
+        function createBackgroundNPC(suitHex, hairHex) {
+            const p = new THREE.Group();
+            const skin = new THREE.MeshStandardMaterial({ color: 0xe6bca4, roughness: 0.55 });
+            const suit = new THREE.MeshStandardMaterial({ color: suitHex, roughness: 0.55 });
+            const hair = new THREE.MeshStandardMaterial({ color: hairHex, roughness: 0.65 });
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.52, 14), suit);
+            torso.position.y = 1.05;
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 16), skin);
+            head.position.y = 1.48;
+            const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.148, 16, 16), hair);
+            hairCap.position.set(0, 1.51, -0.02);
+            const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.78, 10), suit);
+            legL.position.set(-0.08, 0.42, 0);
+            const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.78, 10), suit);
+            legR.position.set(0.08, 0.42, 0);
+            p.add(torso, head, hairCap, legL, legR);
+            return p;
+        }
+
+        const bgCouple1 = createBackgroundNPC(0x283c59, 0x24160f);
+        bgCouple1.position.set(3.2, 0, -0.6); bgCouple1.rotation.y = -0.5;
+        const bgCouple2 = createBackgroundNPC(0x9c2246, 0x4f301b);
+        bgCouple2.position.set(2.6, 0, -0.95); bgCouple2.rotation.y = 2.5;
+        scene.add(bgCouple1, bgCouple2);
+
+        /* =========================================================
+           4. MACHINE À ÉTATS : RYTHME POSÉ + BLAGUES DU PHOTOMATON
+           ========================================================= */
+        let state = 'OUTSIDE_BOOTH';
+        let tProgress = 0;
+
+        const actionBtn = document.getElementById('actionBtn');
+        const promptText = document.getElementById('promptText');
+        const hudSubtitle = document.getElementById('hudSubtitle');
+        const hudBottom = document.getElementById('hudBottom');
+        const boothSpeechBox = document.getElementById('boothSpeechBox');
+        const speechTag = document.getElementById('speechTag');
+        const speechContent = document.getElementById('speechContent');
+        const cameraFlash = document.getElementById('cameraFlash');
+        const stripOverlay = document.getElementById('stripOverlay');
+        const interactionToast = document.getElementById('interactionToast');
+
+        let toastTimer = null;
+        function showToast(msg) {
+            interactionToast.textContent = msg;
+            interactionToast.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => interactionToast.classList.remove('show'), 2500);
+        }
+
+        function showSpeechBubble(tag, text, isBigNumber = false) {
+            speechTag.textContent = tag;
+            speechContent.className = isBigNumber ? 'speech-big' : 'speech-joke';
+            speechContent.textContent = text;
+            boothSpeechBox.classList.add('active');
+        }
+
+        function hideSpeechBubble() {
+            boothSpeechBox.classList.remove('active');
+        }
+
+        // Séquence posée avec petites blagues avant la photo !
+        function triggerPhotoSequence() {
+            if (state !== 'INSIDE_BOOTH') return;
+            state = 'JOKE_AND_COUNTDOWN';
+            hudBottom.classList.add('hidden');
+            hudSubtitle.textContent = "Attention, l'objectif te regarde...";
+
+            const sequenceSteps = [
+                { delay: 0,    tag: "CALIBRAGE OBJECTIF", text: "« Allez, fais ton plus beau sourire de star ! ✨ »", big: false },
+                { delay: 2300, tag: "ALERTE BEAUTÉ",      text: "« Ouh là, trop de charme détecté... fais pas la tête 😉 »", big: false },
+                { delay: 4600, tag: "PRÊTE ?",            text: "3", big: true },
+                { delay: 5750, tag: "NE BOUGE PLUS...",   text: "2", big: true },
+                { delay: 6900, tag: "SOURIEZ ! 📸",       text: "1", big: true }
+            ];
+
+            sequenceSteps.forEach((step) => {
+                setTimeout(() => {
+                    hideSpeechBubble();
+                    setTimeout(() => {
+                        showSpeechBubble(step.tag, step.text, step.big);
+                    }, 120);
+                }, step.delay);
+            });
+
+            // Déclenchement du flash après la séquence
+            setTimeout(() => {
+                hideSpeechBubble();
+                playCameraShutterSound();
+                cameraFlash.classList.add('blast');
+                flashRingMat.emissiveIntensity = 9.0;
+
+                setTimeout(() => {
+                    cameraFlash.classList.remove('blast');
+                    flashRingMat.emissiveIntensity = 0.9;
+
+                    // Petit commentaire amusant juste après le flash avant de sortir
+                    showSpeechBubble("CLIC-CLAC ! 📸", "« Parfait ! On dirait une affiche de cinéma 😍 »", false);
+                    hudSubtitle.textContent = "Développement de la photo en cours...";
+
+                    setTimeout(() => {
+                        hideSpeechBubble();
+                        state = 'EXIT_AND_PRINT';
+                        tProgress = 0;
+                        photoStripMesh.visible = true;
+                        photoStripMesh.position.y = 0.22;
+                        hudSubtitle.textContent = "Ta bande souvenir glisse hors de la machine...";
+                    }, 2200);
+                }, 260);
+            }, 8100);
+        }
+
+        actionBtn.addEventListener('click', () => {
+            if (state === 'OUTSIDE_BOOTH') {
+                state = 'ENTERING_BOOTH';
+                tProgress = 0;
+                hudBottom.classList.add('hidden');
+                hudSubtitle.textContent = "Installons-nous tranquillement dans la cabine...";
+            } else if (state === 'INSIDE_BOOTH') {
+                triggerPhotoSequence();
+            }
+        });
+
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+
+            if (state === 'INSIDE_BOOTH' && raycaster.intersectObject(smileButton3D).length > 0) {
+                triggerPhotoSequence();
+            }
+        });
+
+        // Téléchargement haute définition de la bande Polaroid + Ticket d'Or
+        document.getElementById('downloadStripBtn').addEventListener('click', () => {
+            const c = document.createElement('canvas');
+            c.width = 640;
+            c.height = 1140;
+            const ctx = c.getContext('2d');
+
+            ctx.fillStyle = '#fcfaf5';
+            ctx.fillRect(0, 0, 640, 1140);
+
+            ctx.fillStyle = '#7a1c34';
+            ctx.font = 'bold 17px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('PHOTOMATON STUDIO • LE GRAND PALACE M + T', 320, 48);
+
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => {
+                const px = 44, py = 74, pw = 552, ph = 490;
+                ctx.fillStyle = '#1a0f12';
+                ctx.fillRect(px, py, pw, ph);
+
+                ctx.save();
+                ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+                ctx.filter = 'contrast(1.06) saturate(1.08) sepia(0.10)';
+                const ratio = Math.max(pw / img.width, ph / img.height);
+                const nw = img.width * ratio, nh = img.height * ratio;
+                ctx.drawImage(img, px + (pw - nw) / 2, py + (ph - nh) / 2, nw, nh);
+                ctx.restore();
+
+                ctx.strokeStyle = '#dfd1b8';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(px, py, pw, ph);
+
+                ctx.fillStyle = '#360b16';
+                ctx.font = 'italic bold 40px Georgia, serif';
+                ctx.fillText(CONFIG.legendePhoto, 320, 622);
+
+                ctx.fillStyle = '#7d685c';
+                ctx.font = '600 16px sans-serif';
+                ctx.fillText('CASE N°11 • AVANT-PREMIÈRE PRIVÉE', 320, 656);
+
+                ctx.setLineDash([14, 10]);
+                ctx.strokeStyle = '#c8a86b';
+                ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.moveTo(30, 696); ctx.lineTo(610, 696); ctx.stroke();
+                ctx.setLineDash([]);
+
+                const goldGrad = ctx.createLinearGradient(0, 700, 0, 1140);
+                goldGrad.addColorStop(0, '#fff5d6');
+                goldGrad.addColorStop(1, '#ebd08e');
+                ctx.fillStyle = goldGrad;
+                ctx.fillRect(0, 700, 640, 440);
+
+                ctx.fillStyle = '#140c0f';
+                ctx.beginPath(); ctx.arc(0, 696, 22, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(640, 696, 22, 0, Math.PI * 2); ctx.fill();
+
+                ctx.fillStyle = '#7a1c34';
+                ctx.fillRect(190, 736, 260, 36);
+                ctx.fillStyle = '#f7e19c';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.fillText('🎟️ TICKET D’OR DÉTACHABLE', 320, 759);
+
+                ctx.fillStyle = '#360b16';
+                ctx.font = 'bold 42px Georgia, serif';
+                ctx.fillText('Bon pour le film de ton choix', 320, 826);
+
+                ctx.fillStyle = '#2e1f18';
+                ctx.font = '22px sans-serif';
+                ctx.fillText('Valable pour 2 places au cinéma', 320, 878);
+                ctx.fillText('+ pop-corn & gourmandises offerts ❤️', 320, 912);
+
+                ctx.fillStyle = '#221714';
+                for (let bx = 170; bx < 470; bx += 7) {
+                    const w = (bx % 3 === 0) ? 4 : 2;
+                    ctx.fillRect(bx, 975, w, 44);
+                }
+                ctx.font = 'bold 15px sans-serif';
+                ctx.fillText('M+T-CASE11-VIP-2026', 320, 1044);
+
+                const link = document.createElement('a');
+                link.download = 'Photomaton-Ticket-Or-Case-11.png';
+                link.href = c.toDataURL('image/png');
+                link.click();
+            };
+            img.src = currentPhotoDataUrl;
+        });
+
+        function buildAppleCalendarUrl() {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 20, 0, 0);
+            const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 22, 45, 0);
+            const pad = (n) => String(n).padStart(2, '0');
+            const fmt = (d) =>
+                `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+
+            const ics = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Case 11//Photomaton Cinema//FR',
+                'BEGIN:VEVENT',
+                `UID:case11-photomaton-${now.getTime()}@surprise`,
+                `DTSTAMP:${fmt(now)}`,
+                `DTSTART:${fmt(start)}`,
+                `DTEND:${fmt(end)}`,
+                `SUMMARY:${CONFIG.titreCalendrier}`,
+                `DESCRIPTION:${CONFIG.detailsCalendrier}`,
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+        }
+        document.getElementById('appleCalBtn').href = buildAppleCalendarUrl();
+
+        document.getElementById('replayBtn').addEventListener('click', () => {
+            stripOverlay.classList.remove('visible');
+            hideSpeechBubble();
+            state = 'OUTSIDE_BOOTH';
+            tProgress = 0;
+            curtainGroup.position.x = 0.95;
+            curtainGroup.scale.x = 1;
+            photoStripMesh.visible = false;
+            photoStripMesh.position.y = 0.22;
+
+            hudSubtitle.textContent = "Bienvenue devant le Grand Palace illuminé ✨";
+            promptText.textContent = "Un photomaton vintage brille sous les guirlandes du cinéma ✨";
+            actionBtn.textContent = "S'approcher du photomaton 📸";
+            hudBottom.classList.remove('hidden');
+        });
+
+        /* =========================================================
+           5. BOUCLE D'ANIMATION 3D (TRANSITIONS DOUCES ET POSÉES)
+           ========================================================= */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Scintillement doux des ampoules de la marquise
+            marqueeBulbs.forEach((b, i) => {
+                b.visible = Math.sin(elapsed * 4.5 + i * 0.6) > -0.65;
+            });
+
+            bgCouple1.rotation.y = -0.5 + Math.sin(elapsed * 1.0) * 0.14;
+            bgCouple2.rotation.y = 2.5 + Math.cos(elapsed * 1.2) * 0.14;
+
+            smileButtonMat.emissiveIntensity = 0.6 + Math.sin(elapsed * 3.8) * 0.35;
+
+            if (state === 'OUTSIDE_BOOTH') {
+                const swayX = Math.sin(elapsed * 0.42) * 0.38;
+                const breathY = 1.72 + Math.sin(elapsed * 1.2) * 0.025;
+                camera.position.lerp(new THREE.Vector3(swayX, breathY, 7.2), 0.04);
+                camera.lookAt(0, 1.85, -0.5);
+            }
+
+            // Étape 1 : Entrée posée (~4,2 secondes) dans la cabine + fermeture du rideau
+            if (state === 'ENTERING_BOOTH') {
+                tProgress = Math.min(1, tProgress + dt * 0.24);
+                const ease = tProgress < 0.5 ? 2 * tProgress * tProgress : 1 - Math.pow(-2 * tProgress + 2, 2) / 2;
+
+                const camX = 0.58 * ease;
+                const camY = 1.72 - 0.28 * ease;
+                const camZ = 7.2 + (-0.05 - 7.2) * ease;
+                camera.position.set(camX, camY, camZ);
+
+                const lookX = -1.07 * ease;
+                const lookY = 1.85 - 0.25 * ease;
+                camera.lookAt(lookX, lookY, -0.05);
+
+                if (tProgress > 0.50) {
+                    const cEase = (tProgress - 0.50) / 0.50;
+                    curtainGroup.position.x = 0.95 - cEase * 0.35;
+                    curtainGroup.scale.x = 1 + cEase * 2.1;
+                }
+
+                if (tProgress >= 1) {
+                    state = 'INSIDE_BOOTH';
+                    hudSubtitle.textContent = "Tout est prêt dans la cabine ✨";
+                    promptText.textContent = "Appuie sur « Souriez ! » pour lancer la séance photo 📸";
+                    actionBtn.textContent = "Souriez ! 📸";
+                    hudBottom.classList.remove('hidden');
+                }
+            }
+
+            if (state === 'INSIDE_BOOTH' || state === 'JOKE_AND_COUNTDOWN') {
+                const microY = 1.44 + Math.sin(elapsed * 1.4) * 0.012;
+                camera.position.lerp(new THREE.Vector3(0.58, microY, -0.05), 0.06);
+                camera.lookAt(-1.07, 1.60, -0.05);
+            }
+
+            // Étape 2 : Sortie posée (~5 secondes) & glissement tout en douceur de la bande Polaroid 3D
+            if (state === 'EXIT_AND_PRINT') {
+                tProgress = Math.min(1, tProgress + dt * 0.20);
+                const ease = 1 - Math.pow(1 - tProgress, 3);
+
+                curtainGroup.position.x = 0.60 + ease * 0.35;
+                curtainGroup.scale.x = 3.1 - ease * 2.1;
+
+                const camX = 0.58 + (-1.22 - 0.58) * ease;
+                const camY = 1.44 + (1.16 - 1.44) * ease;
+                const camZ = -0.05 + (2.45 - (-0.05)) * ease;
+                camera.position.set(camX, camY, camZ);
+                camera.lookAt(-1.22, 1.04, 0.83);
+
+                // La bande Polaroid glisse lentement hors de la fente
+                photoStripMesh.position.y = 0.22 - ease * 0.40;
+
+                if (tProgress >= 1 && !stripOverlay.classList.contains('visible')) {
+                    hudSubtitle.textContent = "Votre bande souvenir est prête ❤️";
+                    setTimeout(() => {
+                        stripOverlay.classList.add('visible');
+                    }, 1100);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
